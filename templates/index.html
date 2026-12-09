@@ -1,15 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Aero Command | Ground Control</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=11">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
+
 <body data-mode="normal">
     <div class="page-glow"></div>
 
@@ -24,6 +29,9 @@
 
         <div class="status-strip">
             <span id="datetime" class="chip chip-time">--</span>
+            <button id="toggleSoundBtn" class="chip"
+                style="cursor: pointer; background: transparent; color: inherit; border: 1px solid rgba(255,255,255,0.2);">Sound:
+                ON</button>
             <span id="statusBadge" class="chip disconnected">Disconnected</span>
             <span id="activeModeChip" class="chip chip-mode">Mode: Normal</span>
         </div>
@@ -48,11 +56,29 @@
             <article class="panel panel-vision">
                 <div class="panel-header">
                     <h2>Vision Feed</h2>
-                    <span id="videoSourceLabel" class="panel-chip">No Source Selected</span>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <span id="videoSourceLabel" class="panel-chip">No Source Selected</span>
+                        <span id="detectionModeChip" class="panel-chip">Detection: Balloon</span>
+                    </div>
                 </div>
 
-                <div class="video-stage">
-                    <canvas id="videoCanvas" width="1280" height="720"></canvas>
+                <div class="video-stage" style="display: flex; gap: 4px;">
+                    <div style="flex: 1; position: relative;">
+                        <div
+                            style="position: absolute; top: 6px; left: 8px; background: rgba(0,0,0,0.6); color: #4cc9f0; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; z-index: 2; font-weight: bold;">
+                            NORMAL</div>
+                        <canvas id="videoCanvas" width="640" height="360"
+                            style="width: 100%; border-radius: 6px;"></canvas>
+                    </div>
+                    <div style="flex: 1; position: relative;">
+                        <div
+                            style="position: absolute; top: 6px; left: 8px; background: rgba(0,0,0,0.6); color: #ff4d4d; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; z-index: 2; font-weight: bold;">
+                            THERMAL</div>
+                        <img id="thermalFeed" src="" style="width: 100%; border-radius: 6px; display: none;" />
+                        <div id="thermalPlaceholder"
+                            style="width: 100%; aspect-ratio: 16/9; background: #1a0a0a; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #555; font-size: 0.85rem;">
+                            Thermal feed inactive</div>
+                    </div>
                     <div class="video-hud">
                         <span>People <strong id="peopleCount">0</strong></span>
                         <span>FPS <strong id="fpsCount">0</strong></span>
@@ -81,7 +107,8 @@
                     <div id="clusteringSummaryContent"></div>
                     <div class="action-row" style="margin-top:10px;">
                         <button class="btn btn-outline" id="downloadCoordsJsonBtn">Download Coordinates JSON</button>
-                        <button class="btn btn-outline" id="downloadMissionBtn">Download QGC Mission (.waypoints)</button>
+                        <button class="btn btn-outline" id="downloadMissionBtn">Download QGC Mission
+                            (.waypoints)</button>
                     </div>
                 </div>
             </article>
@@ -93,7 +120,8 @@
                 </div>
                 <div class="map-meta">Lat <span id="gpsLat">-</span> | Lon <span id="gpsLon">-</span></div>
                 <div class="nav-launch-card">
-                    <p>Live navigation map is available in the <strong>Navigation</strong> tab above. GPS position is tracked continuously in the background.</p>
+                    <p>Live navigation map is available in the <strong>Navigation</strong> tab above. GPS position is
+                        tracked continuously in the background.</p>
                     <div class="nav-gps-mini">
                         <span>Lat <strong id="miniGpsLat">–</strong></span>
                         <span>Lon <strong id="miniGpsLon">–</strong></span>
@@ -105,6 +133,50 @@
         </section>
 
         <aside class="side-column">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Environmental Conditions</h2>
+                </div>
+                <div class="telemetry-grid" style="margin-bottom: 10px;">
+                    <div class="metric"
+                        style="grid-column: span 2; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; color: #4cc9f0;">
+                        Ground Control (Base)</div>
+                    <div class="metric">
+                        <span>Status</span>
+                        <strong id="gcsWeatherStatus">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Temperature</span>
+                        <strong id="gcsTemp">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Wind Speed</span>
+                        <strong id="gcsWind">-</strong>
+                    </div>
+                </div>
+                <div class="telemetry-grid">
+                    <div class="metric"
+                        style="grid-column: span 2; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; color: #f72585;">
+                        Drone Environment</div>
+                    <div class="metric">
+                        <span>Status</span>
+                        <strong id="uavWeatherStatus">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Temperature</span>
+                        <strong id="uavTemp">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Wind Speed</span>
+                        <strong id="uavWind">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Wind Gusts</span>
+                        <strong id="uavGusts">-</strong>
+                    </div>
+                </div>
+            </article>
+
             <article class="panel">
                 <div class="panel-header">
                     <h2>Telemetry Health</h2>
@@ -170,16 +242,17 @@
                 </div>
                 <select id="videoSource" class="video-source-select">
                     <option value="">Select Source...</option>
-                    <option value="CIRCLE_CLOSE_60_001.MP4">CIRCLE_CLOSE_60_001</option>
-                    <option value="CIRCLE_CLOSE_90_001.MP4">CIRCLE_CLOSE_90_001</option>
-                    <option value="LINE_CLOSE_60_001.MP4">LINE_CLOSE_60_001</option>
-                    <option value="LINE_CLOSE_90_001.MP4">LINE_CLOSE_90_001</option>
-                    <option value="SCATTER_CLOSE_90_001.MP4">SCATTER_CLOSE_90_001</option>
-                    <option value="SCATTER_CLOSE_90_002.MP4">JETSON NANO</option>
-                    <option value="SCATTER_LONG_60_001.MP4">SCATTER_LONG_60_001</option>
-                    <option value="SCATTER_LONG_90_001.MP4">SCATTER_LONG_90_001</option>
-                    <option value="SCATTER_LONG_90_002.MP4">SCATTER_LONG_90_002</option>
+                    {% for vid in mock_videos %}
+                    <option value="{{ vid }}">{{ vid }}</option>
+                    {% endfor %}
+                    <option value="__laptop_usb_cam__">Laptop USB Cam (Live)</option>
                     <option value="Jetson Nano (Live)">Jetson Nano (Live)</option>
+                    <option value="UniRC 7 (Live)">UniRC 7 Series (Live RTSP)</option>
+                </select>
+                <label style="display:block;margin-top:10px;color:#9bb6c9;font-size:0.9rem;">Detection Mode</label>
+                <select id="detectionMode" class="video-source-select">
+                    <option value="people_online">People Detection (Online)</option>
+                    <option value="balloon">Balloon Detection (Local)</option>
                 </select>
             </article>
 
@@ -235,7 +308,8 @@
                 </div>
                 <div class="action-row" style="grid-template-columns:1fr 1fr;margin-bottom:4px;">
                     <button class="btn btn-primary" id="aiPlanBtn">Plan + ETA</button>
-                    <button class="btn btn-outline" id="aiSyncGpsBtn" title="Re-fill start coords from live GPS">Sync GPS</button>
+                    <button class="btn btn-outline" id="aiSyncGpsBtn" title="Re-fill start coords from live GPS">Sync
+                        GPS</button>
                 </div>
                 <div class="metric-row">
                     <span>ETA</span>
@@ -312,9 +386,100 @@
     </section>
 
     <div class="toast" id="toast">Action complete</div>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="/config.js"></script>
-    <script src="/static/api-client.js"></script>
-    <script src="/static/script.js" defer></script>
+    <script src="/static/api-client.js?v=11"></script>
+    <script src="/static/script.js?v=11" defer></script>
+    <script src="/static/chat.js?v=11" defer></script>
+    <script src="/static/weather.js?v=11" defer></script>
+
+    <!-- Triage Dashboard Modal -->
+    <div id="triageDashboardModal" class="triage-modal" style="display: none;">
+        <div class="triage-container">
+            <div class="triage-header">
+                <div class="triage-title">
+                    <div class="triage-logo">GC</div>
+                    <div>
+                        <h1>Human Posture Detection</h1>
+                        <div class="triage-subtitle">AERO COMMAND - CASUALTY TRIAGE SUMMARY</div>
+                    </div>
+                </div>
+                <div class="triage-header-meta">
+                    <span id="triageFrameName">FRAME -</span>
+                    <span id="triageUtc">UTC -</span>
+                    <span class="triage-complete-badge">● ANALYSIS COMPLETE</span>
+                    <button class="triage-close-btn" id="triageCloseBtn">&times;</button>
+                </div>
+            </div>
+
+            <div class="triage-stats-bar">
+                <div class="triage-stat-box">
+                    <div class="stat-label">PERSONS DETECTED</div>
+                    <div class="stat-value" id="triageTotalPersons">0</div>
+                    <div class="stat-sub">in frame</div>
+                </div>
+                <div class="triage-stat-box triage-critical">
+                    <div class="stat-label">⚠️ CRITICAL</div>
+                    <div class="stat-value" id="triageTotalCritical">0</div>
+                    <div class="stat-sub">prone / no motion</div>
+                </div>
+                <div class="triage-stat-box triage-urgent">
+                    <div class="stat-label">⏱️ URGENT</div>
+                    <div class="stat-value" id="triageTotalUrgent">0</div>
+                    <div class="stat-sub">seated</div>
+                </div>
+                <div class="triage-stat-box triage-ambulatory">
+                    <div class="stat-label">✔️ AMBULATORY</div>
+                    <div class="stat-value" id="triageTotalAmbulatory">0</div>
+                    <div class="stat-sub">standing</div>
+                </div>
+            </div>
+
+            <div class="triage-main-content">
+                <div class="triage-left">
+                    <div class="triage-section-header">
+                        <h3>TRIAGE QUEUE</h3>
+                    </div>
+                    <div class="triage-queue-list" id="triageQueueList">
+                        <!-- Cards generated by JS -->
+                    </div>
+                </div>
+                <div class="triage-right">
+                    <div class="triage-section-header">
+                        <h3>SOURCE FRAME</h3>
+                    </div>
+                    <div class="triage-source-frame">
+                        <img id="triageCapturedImg" src="" alt="Captured Frame">
+                    </div>
+
+                    <div class="triage-section-header" style="margin-top: 16px;">
+                        <h3>POSTURE DISTRIBUTION</h3>
+                    </div>
+                    <div class="triage-distribution">
+                        <div class="dist-bar">
+                            <div class="dist-segment dist-critical" id="distBarCritical" style="width:0%"></div>
+                            <div class="dist-segment dist-urgent" id="distBarUrgent" style="width:0%"></div>
+                            <div class="dist-segment dist-ambulatory" id="distBarAmbulatory" style="width:0%"></div>
+                        </div>
+                        <div class="dist-legend">
+                            <div class="dist-row">
+                                <span><span style="color:#ff4d4d">●</span> LYING / PRONE</span>
+                                <div><span id="distValCritical">0</span> <span id="distPctCritical" style="color:#888;font-size:0.8rem;margin-left:8px;">0%</span></div>
+                            </div>
+                            <div class="dist-row">
+                                <span><span style="color:#ffcc00">●</span> SITTING</span>
+                                <div><span id="distValUrgent">0</span> <span id="distPctUrgent" style="color:#888;font-size:0.8rem;margin-left:8px;">0%</span></div>
+                            </div>
+                            <div class="dist-row">
+                                <span><span style="color:#4dff88">●</span> STANDING</span>
+                                <div><span id="distValAmbulatory">0</span> <span id="distPctAmbulatory" style="color:#888;font-size:0.8rem;margin-left:8px;">0%</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

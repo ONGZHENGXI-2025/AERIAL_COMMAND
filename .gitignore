@@ -1,31 +1,46 @@
-# Backend - NEVER upload these
-app.py
-config.py
-download_visdrone.py
-jetson_gps_bridge.py
-process_mavlink.c
-victim_geo.py
-yolov8_detect.py
-weights.pt
-yolov8n.pt
-supabase_rescue_schema.sql
-
-# Large media files
-*.MP4
-*.mp4
-*.avi
-
-# Unnecessary files
-calc.docx
-.vscode/
-__pycache__/
-*.pyc
+# Local configuration and credentials
 .env
-*.pt
+.env.*
+!.env.example
 
-# Backup folders
+# Python environments and caches
+.venv*/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editor and OS files
+.DS_Store
+.vscode/
+
+# Generated captures and local scratch files
+/captured_images/
+calc.docx
+doc_content.txt
+delete_team.py
+jetson_stream.py
+list_models.py
+pose_landmarker_*.task
+
+# Local backups and raw media
 Backuo code 19.1/
 Ballon Drone Footage/
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.avi
+/mock_videos/*
+!/mock_videos/20260225_095139881_iOS.MP4
+!/static/mock_videos/*.mp4
+!/static/mock_videos/*.MP4
+
+# Model files used by the app
+*.pt
+!/weights.pt
+!/yolov8n.pt
 
 # Build output
 dist/

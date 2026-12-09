@@ -1,0 +1,8 @@
+static/mock_videos/CIRCLE_CLOSE_60_001.MP4 filter=lfs diff=lfs merge=lfs -text
+static/mock_videos/CIRCLE_CLOSE_90_001.MP4 filter=lfs diff=lfs merge=lfs -text
+static/mock_videos/LINE_CLOSE_60_001.MP4 filter=lfs diff=lfs merge=lfs -text
+static/mock_videos/LINE_CLOSE_90_001.MP4 filter=lfs diff=lfs merge=lfs -text
+static/mock_videos/SCATTER_CLOSE_90_001.MP4 filter=lfs diff=lfs merge=lfs -text
+static/mock_videos/SCATTER_CLOSE_90_002.MP4 filter=lfs diff=lfs merge=lfs -text
+static/mock_videos/SCATTER_LONG_60_001.MP4 filter=lfs diff=lfs merge=lfs -text
+static/mock_videos/SCATTER_LONG_90_002.MP4 filter=lfs diff=lfs merge=lfs -text

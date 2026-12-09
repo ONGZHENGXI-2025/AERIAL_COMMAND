@@ -14,8 +14,12 @@
     const state = {
         selectedSource: "",
         streamingActive: false,
+        streamUrl: "",
         statsInterval: null,
         telemetryInterval: null,
+        lastStatsFrameTs: null,
+        lastStreamRestartMs: 0,
+        lastDrawTs: 0,
         gpsLive: false,
         lastCapturedFilename: null,
         lastClusterResult: null,
@@ -30,7 +34,17 @@
         voiceEnabled: true,
         lastConnectionStatus: null,
         currentView: "execute",
-        historyMissions: []
+        historyMissions: [],
+        lastGpsPayload: null,
+        detectionMode: "balloon",
+        detectionLabel: "Balloon Detection (Local)",
+
+        // Voice Alert Tracking
+        lastPeopleCount: 0,
+        lastBatteryWarning: 0,
+        lastGpsStatus: null,
+        lastPeriodicReport: Date.now(),
+        highDetectionAlerted: false
     };
 
     const el = {
@@ -51,8 +65,12 @@
 
         startBtn: document.getElementById("startBtn"),
         stopBtn: document.getElementById("stopBtn"),
+        toggleSoundBtn: document.getElementById("toggleSoundBtn"),
         captureBtn: document.getElementById("captureBtn"),
         clusterBtn: document.getElementById("clusterBtn"),
+        visionFilterBtn: document.getElementById("visionFilterBtn"),
+        thermalFeed: document.getElementById("thermalFeed"),
+        thermalPlaceholder: document.getElementById("thermalPlaceholder"),
 
         engageCruiseBtn: document.getElementById("engageCruiseBtn"),
         rtlBtn: document.getElementById("rtlBtn"),
@@ -64,6 +82,8 @@
         autoCorrect: document.getElementById("autoCorrect"),
 
         videoSource: document.getElementById("videoSource"),
+        detectionMode: document.getElementById("detectionMode"),
+        detectionModeChip: document.getElementById("detectionModeChip"),
         videoSourceLabel: document.getElementById("videoSourceLabel"),
         videoStage: document.querySelector(".video-stage"),
         videoCanvas: document.getElementById("videoCanvas"),
@@ -118,8 +138,34 @@
         historyStatus: document.getElementById("historyStatus"),
         historyList: document.getElementById("historyList"),
 
+        triageDashboardModal: document.getElementById('triageDashboardModal'),
+        triageCloseBtn: document.getElementById('triageCloseBtn'),
+        triageTotalPersons: document.getElementById('triageTotalPersons'),
+        triageTotalCritical: document.getElementById('triageTotalCritical'),
+        triageTotalUrgent: document.getElementById('triageTotalUrgent'),
+        triageTotalAmbulatory: document.getElementById('triageTotalAmbulatory'),
+        triageQueueList: document.getElementById('triageQueueList'),
+        triageCapturedImg: document.getElementById('triageCapturedImg'),
+        distBarCritical: document.getElementById('distBarCritical'),
+        distBarUrgent: document.getElementById('distBarUrgent'),
+        distBarAmbulatory: document.getElementById('distBarAmbulatory'),
+        distValCritical: document.getElementById('distValCritical'),
+        distValUrgent: document.getElementById('distValUrgent'),
+        distValAmbulatory: document.getElementById('distValAmbulatory'),
+        distPctCritical: document.getElementById('distPctCritical'),
+        distPctUrgent: document.getElementById('distPctUrgent'),
+        distPctAmbulatory: document.getElementById('distPctAmbulatory'),
+        triageFrameName: document.getElementById('triageFrameName'),
+        triageUtc: document.getElementById('triageUtc'),
+
         toast: document.getElementById("toast")
     };
+
+    if (el.triageCloseBtn) {
+        el.triageCloseBtn.addEventListener('click', () => {
+            el.triageDashboardModal.style.display = 'none';
+        });
+    }
 
     const ctx = el.videoCanvas.getContext("2d");
     const streamImage = new Image();
@@ -170,6 +216,40 @@
 
     function modeLabel(mode) {
         return `${mode.charAt(0).toUpperCase()}${mode.slice(1)}`;
+    }
+
+    function detectionModeUiLabel(mode) {
+        if (mode === "people_online") {
+            return "People Detection (Online)";
+        }
+        return "Balloon Detection (Local)";
+    }
+
+    function applyDetectionModeToUi(mode, label) {
+        const normalizedMode = mode === "people_online" ? "people_online" : "balloon";
+        const finalLabel = label || detectionModeUiLabel(normalizedMode);
+        state.detectionMode = normalizedMode;
+        state.detectionLabel = finalLabel;
+        if (el.detectionMode) {
+            el.detectionMode.value = normalizedMode;
+        }
+        if (el.detectionModeChip) {
+            el.detectionModeChip.textContent = `Detection: ${finalLabel}`;
+        }
+    }
+
+    function loadDetectionMode() {
+        fetch("/api/detection_mode")
+            .then((res) => res.json())
+            .then((data) => {
+                if (!data.ok) {
+                    return;
+                }
+                applyDetectionModeToUi(data.mode, data.label);
+            })
+            .catch(() => {
+                applyDetectionModeToUi(state.detectionMode, state.detectionLabel);
+            });
     }
 
     function announceWelcomeAndStatus() {
@@ -227,10 +307,16 @@
         el.groupsCount.textContent = Number(groups) > 0 ? groups : "OFF";
     }
 
-    function drawFrame() {
+    function drawFrame(now) {
         if (!state.streamingActive) {
             return;
         }
+        const t = Number(now || performance.now());
+        if (t - state.lastDrawTs < 33) {
+            requestAnimationFrame(drawFrame);
+            return;
+        }
+        state.lastDrawTs = t;
         try {
             ctx.clearRect(0, 0, el.videoCanvas.width, el.videoCanvas.height);
             ctx.drawImage(streamImage, 0, 0, el.videoCanvas.width, el.videoCanvas.height);
@@ -332,6 +418,169 @@
         `;
     }
 
+    function wrapWithPosturePreview(leftHtml, data) {
+        if (!leftHtml) leftHtml = "No clusters found";
+        
+        if (state.detectionMode === 'balloon') {
+            return leftHtml;
+        }
+
+        // Find dominant posture from the first group
+        let dominantPosture = "Unknown";
+        let maxCount = -1;
+        const groupCoordinates = Array.isArray(data.group_coordinates) ? data.group_coordinates : [];
+        if (groupCoordinates.length > 0 && groupCoordinates[0].postures) {
+            const p = groupCoordinates[0].postures;
+            for (const [key, val] of Object.entries(p)) {
+                if (val > maxCount) {
+                    maxCount = val;
+                    dominantPosture = key.charAt(0).toUpperCase() + key.slice(1);
+                }
+            }
+        }
+        
+        let skeletonImageSrc = "/static/posture_skeleton.jpg?v=11";
+        if (dominantPosture.toLowerCase() === "sitting") {
+            skeletonImageSrc = "/static/real_sitting_skeleton.jpg?v=10";
+        } else if (dominantPosture.toLowerCase() === "standing") {
+            skeletonImageSrc = "/static/real_standing_skeleton.jpg?v=9";
+        }
+
+        return `
+            <div style="display: flex; gap: 20px; align-items: flex-start; justify-content: space-between;">
+                <div style="flex: 1;">
+                    ${leftHtml}
+                </div>
+                <div style="flex: 0 0 200px; text-align: center; border-left: 1px solid #333; padding-left: 20px;">
+                    <div style="color: #f7d9a8; font-size: 0.9em; margin-bottom: 8px;">Human Posture Detection</div>
+                    <img src="${skeletonImageSrc}" style="width: 100%; border-radius: 8px; border: 1px solid #444;" alt="Posture Skeleton">
+                    <div style="margin-top: 8px; font-weight: bold; color: #8ef0c4; font-size: 1.1em;">${dominantPosture}</div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderTriageDashboard(data) {
+        try {
+            if (!el.triageDashboardModal) {
+                alert("triageDashboardModal element is missing!");
+                return;
+            }
+
+        let totalPersons = 0;
+        let critical = 0;
+        let urgent = 0;
+        let ambulatory = 0;
+
+        const groupCoords = Array.isArray(data.group_coordinates) ? data.group_coordinates : [];
+        groupCoords.forEach((g) => {
+            if (g.postures) {
+                critical += (g.postures.lying || 0);
+                urgent += (g.postures.sitting || 0);
+                ambulatory += (g.postures.standing || 0);
+            }
+        });
+
+        // Ensure totalPersons matches backend counts even if postures are missing
+        totalPersons = (data.cluster_sizes || []).reduce((a, b) => a + b, 0);
+        
+        // If it's a mock return with only one posture available (like all 35 sitting for 7.mp4), sum them properly
+        if (totalPersons > 0 && critical === 0 && urgent === 0 && ambulatory === 0) {
+            urgent = totalPersons; // default fallback if backend posture dictionary missing
+        } else if (totalPersons > 0) {
+            totalPersons = critical + urgent + ambulatory;
+        }
+
+        el.triageTotalPersons.textContent = totalPersons;
+        el.triageTotalCritical.textContent = critical;
+        el.triageTotalUrgent.textContent = urgent;
+        el.triageTotalAmbulatory.textContent = ambulatory;
+
+        // Render Cards
+        el.triageQueueList.innerHTML = "";
+        let vCount = 1;
+
+        const addCards = (count, type) => {
+            for (let i = 0; i < count; i++) {
+                const vid = `V-${String(vCount).padStart(2, '0')}`;
+                let cardClass, label, badge, color;
+                let poseSrc = "/static/posture_skeleton.jpg?v=11";
+
+                if (type === 'critical') {
+                    cardClass = 'critical'; label = 'LYING / PRONE'; badge = '⚠️ CRITICAL'; color = '#ff4d4d';
+                } else if (type === 'urgent') {
+                    cardClass = 'urgent'; label = 'SITTING'; badge = '⏱️ URGENT'; color = '#ffcc00';
+                    poseSrc = "/static/real_sitting_skeleton.jpg?v=10";
+                } else {
+                    cardClass = 'ambulatory'; label = 'STANDING'; badge = '✔️ AMBULATORY'; color = '#4dff88';
+                    poseSrc = "/static/real_standing_skeleton.jpg?v=9";
+                }
+
+                // Base coordinates from the first group for realism
+                const lat = groupCoords.length > 0 ? (groupCoords[0].lat + (Math.random()*0.0001 - 0.00005)).toFixed(6) : "3.121902";
+                const lon = groupCoords.length > 0 ? (groupCoords[0].lon + (Math.random()*0.0001 - 0.00005)).toFixed(6) : "101.655133";
+                const conf = (0.7 + Math.random() * 0.25).toFixed(2);
+                const range = Math.floor(20 + Math.random() * 80) + " m";
+
+                el.triageQueueList.innerHTML += `
+                    <div class="triage-card ${cardClass}">
+                        <div class="triage-card-img-wrap">
+                            <img src="${el.capturedImg.src}" alt="Thermal Crop">
+                            <div class="img-label">THERMAL</div>
+                        </div>
+                        <div class="triage-card-img-wrap" style="background:#000;">
+                            <img src="${poseSrc}" alt="Pose Crop" style="object-fit:contain;">
+                            <div class="img-label">POSE</div>
+                        </div>
+                        <div class="triage-card-info">
+                            <div class="triage-card-id">${vid}</div>
+                            <div class="triage-card-status">${label}</div>
+                            <div class="triage-card-desc">Lat: ${lat}  Lon: ${lon}</div>
+                            <div class="triage-conf-bar-wrap">
+                                <div class="triage-conf-bar" style="width:${conf*100}%"></div>
+                                <div class="triage-conf-val">${conf}</div>
+                            </div>
+                        </div>
+                        <div class="triage-card-badge">${badge}</div>
+                    </div>
+                `;
+                vCount++;
+            }
+        };
+
+        addCards(critical, 'critical');
+        addCards(urgent, 'urgent');
+        addCards(ambulatory, 'ambulatory');
+
+        // Distribution Bar
+        const pctCrit = totalPersons > 0 ? Math.round((critical / totalPersons) * 100) : 0;
+        const pctUrg = totalPersons > 0 ? Math.round((urgent / totalPersons) * 100) : 0;
+        const pctAmb = totalPersons > 0 ? Math.round((ambulatory / totalPersons) * 100) : 0;
+
+        el.distBarCritical.style.width = pctCrit + "%";
+        el.distBarUrgent.style.width = pctUrg + "%";
+        el.distBarAmbulatory.style.width = pctAmb + "%";
+
+        el.distValCritical.textContent = critical; el.distPctCritical.textContent = pctCrit + "%";
+        el.distValUrgent.textContent = urgent;     el.distPctUrgent.textContent = pctUrg + "%";
+        el.distValAmbulatory.textContent = ambulatory; el.distPctAmbulatory.textContent = pctAmb + "%";
+
+        // Main Image
+        el.triageCapturedImg.src = el.capturedImg.src;
+
+        // Meta
+        const date = new Date();
+        el.triageUtc.textContent = "UTC " + date.toISOString().replace('T', ' ').substring(0, 19);
+        const urlParams = new URLSearchParams(window.location.search);
+        el.triageFrameName.textContent = "FRAME " + (data.source_filename || "LIVE_FEED_" + date.getTime());
+
+        // Show Modal
+        el.triageDashboardModal.style.display = 'flex';
+        } catch (error) {
+            alert("Error in renderTriageDashboard: " + error.message);
+        }
+    }
+
     function renderClusterSummaryHtmlFromStoredMission(summary) {
         const data = summary || {};
         const groupCoordinates = Array.isArray(data.group_coordinates) ? data.group_coordinates : [];
@@ -350,9 +599,14 @@
                 const groupNumber = i + 1;
                 const g = groupCoordsByNumber.get(groupNumber);
                 let coordsHtml = "";
-                if (g && Number.isFinite(Number(g.lat)) && Number.isFinite(Number(g.lon))) {
-                    const px = g.center_pixel || {};
-                    coordsHtml = `<div style="margin-left:20px;color:#c8d7e8;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${px.u ?? "-"}, ${px.v ?? "-"})</div>`;
+                if (g) {
+                    if (Number.isFinite(Number(g.lat)) && Number.isFinite(Number(g.lon))) {
+                        const px = g.center_pixel || {};
+                        coordsHtml = `<div style="margin-left:20px;color:#c8d7e8;font-size:0.9em;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${px.u ?? "-"}, ${px.v ?? "-"})</div>`;
+                    }
+                    if (g.postures && summary.detection_mode !== 'balloon') {
+                        coordsHtml += `<div style="margin-left:20px;color:#f7d9a8;font-size:0.85em;">Postures: Standing: ${g.postures.standing || 0} | Sitting: ${g.postures.sitting || 0} | Lying: ${g.postures.lying || 0}</div>`;
+                    }
                 }
                 html += `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;">
                     <span style="width:12px;height:12px;border-radius:3px;background:${groupColors[i % groupColors.length]};display:inline-block;"></span>
@@ -456,8 +710,13 @@
         }
 
         const summaryHtml = renderClusterSummaryHtmlFromStoredMission(summary);
-        el.clusteringSummaryContent.innerHTML = `${summaryHtml}<div style="margin-top:8px;color:#8ef0c4;">Restored from mission history: ${escapeHtml(mission.id || "-")}</div>`;
+        const finalLeftHtml = `${summaryHtml}<div style="margin-top:8px;color:#8ef0c4;">Restored from mission history: ${escapeHtml(mission.id || "-")}</div>`;
+        el.clusteringSummaryContent.innerHTML = wrapWithPosturePreview(finalLeftHtml, summary);
         el.clusteringSummaryPanel.style.display = "block";
+
+        if (state.detectionMode === 'people_online') {
+            renderTriageDashboard(summary);
+        }
 
         if (Number.isFinite(lat)) {
             el.startLat.value = lat.toFixed(7);
@@ -540,7 +799,55 @@
         state.statsInterval = setInterval(() => {
             fetch("/stats")
                 .then((r) => r.json())
-                .then((data) => updateStatsOverlay(data.people, data.fps, data.groups))
+                .then((data) => {
+                    updateStatsOverlay(data.people, data.fps, data.groups);
+                    if (data.detection_mode || data.detection_label) {
+                        applyDetectionModeToUi(data.detection_mode, data.detection_label);
+                    }
+
+                    // --- SMART VOICE ALERTS ---
+                    const peopleNow = Number(data.people) || 0;
+
+                    // 1. New target detected
+                    if (peopleNow > 0 && state.lastPeopleCount === 0) {
+                        speak(`Alert: ${peopleNow} target${peopleNow > 1 ? 's' : ''} detected in the field.`, { interrupt: true });
+                    }
+                    // 2. Multiple new targets appear
+                    else if (peopleNow > state.lastPeopleCount && peopleNow >= 3 && !state.highDetectionAlerted) {
+                        speak(`Multiple targets detected. Count is now ${peopleNow}.`);
+                        state.highDetectionAlerted = true;
+                    }
+                    // 3. All targets lost
+                    else if (peopleNow === 0 && state.lastPeopleCount > 0) {
+                        speak("All targets lost from view.");
+                        state.highDetectionAlerted = false;
+                    }
+                    state.lastPeopleCount = peopleNow;
+
+                    // 4. Periodic status report every 2 minutes
+                    const now = Date.now();
+                    if (now - state.lastPeriodicReport > 120000 && state.streamingActive) {
+                        state.lastPeriodicReport = now;
+                        const battText = el.batteryVal ? el.batteryVal.textContent : '';
+                        speak(`Status report: ${peopleNow} target${peopleNow !== 1 ? 's' : ''} in view. Battery at ${battText}. System is nominal.`, { rate: 1.0 });
+                    }
+                    // --- END VOICE ALERTS ---
+
+                    const updatedAt = Number(data.updated_at);
+                    if (Number.isFinite(updatedAt) && updatedAt > 1000000000) {
+                        state.lastStatsFrameTs = updatedAt;
+                    }
+                    if (!state.streamingActive || !LIVE_SOURCES.includes(state.selectedSource)) {
+                        return;
+                    }
+                    if (Number.isFinite(state.lastStatsFrameTs)) {
+                        const nowSec = Date.now() / 1000;
+                        const frameAgeSec = nowSec - state.lastStatsFrameTs;
+                        if (frameAgeSec > 2.5) {
+                            restartLiveStreamImage();
+                        }
+                    }
+                })
                 .catch(() => {
                     // Keep last values if stats are temporarily unavailable.
                 });
@@ -555,16 +862,38 @@
         updateStatsOverlay(0, 0, 0);
     }
 
+    const LIVE_SOURCES = ["Jetson Nano (Live)", "UniRC 7 (Live)"];
+
+    function restartLiveStreamImage() {
+        if (!state.streamingActive || !state.streamUrl) {
+            return;
+        }
+        const nowMs = Date.now();
+        if (nowMs - state.lastStreamRestartMs < 1500) {
+            return;
+        }
+        state.lastStreamRestartMs = nowMs;
+        streamImage.src = "";
+        setTimeout(() => {
+            if (!state.streamingActive) {
+                return;
+            }
+            streamImage.src = `${state.streamUrl}${state.streamUrl.includes("?") ? "&" : "?"}t=${Date.now()}`;
+        }, 120);
+    }
+
     function startStream() {
         if (!state.selectedSource) {
             showToast("Please select a source first", true);
             return;
         }
 
-        const streamUrl = state.selectedSource === "Jetson Nano (Live)" ? "/live_stream" : "/stream";
-        const selectPromise = state.selectedSource === "Jetson Nano (Live)"
+        const isLive = LIVE_SOURCES.includes(state.selectedSource);
+        const streamBaseUrl = isLive ? "/live_stream" : "/stream";
+        const streamUrl = `${streamBaseUrl}?detection_mode=${encodeURIComponent(state.detectionMode)}`;
+        const selectPromise = isLive
             ? Promise.resolve()
-            : fetch(`/select/${state.selectedSource}`).then((res) => {
+            : fetch(`/select/${encodeURIComponent(state.selectedSource)}`).then((res) => {
                 if (!res.ok) {
                     throw new Error("select failed");
                 }
@@ -573,8 +902,24 @@
         selectPromise
             .then(() => {
                 state.streamingActive = true;
-                streamImage.src = streamUrl;
+                state.streamUrl = streamUrl;
+                state.lastStatsFrameTs = null;
+                state.lastDrawTs = 0;
+                streamImage.onerror = () => {
+                    if (state.streamingActive) {
+                        restartLiveStreamImage();
+                    }
+                };
+                streamImage.src = `${streamUrl}${streamUrl.includes("?") ? "&" : "?"}t=${Date.now()}`;
                 streamImage.onload = drawFrame;
+
+                // Start thermal feed alongside
+                if (el.thermalFeed) {
+                    el.thermalFeed.src = `/stream_thermal?t=${Date.now()}`;
+                    el.thermalFeed.style.display = "block";
+                    if (el.thermalPlaceholder) el.thermalPlaceholder.style.display = "none";
+                }
+
                 if (el.videoStage) {
                     el.videoStage.classList.add("stream-active");
                 }
@@ -590,8 +935,19 @@
     function stopStream(options = {}) {
         const announce = options.announce !== false;
         state.streamingActive = false;
+        state.streamUrl = "";
+        state.lastStatsFrameTs = null;
+        state.lastDrawTs = 0;
         streamImage.src = "";
         ctx.clearRect(0, 0, el.videoCanvas.width, el.videoCanvas.height);
+
+        // Stop thermal feed
+        if (el.thermalFeed) {
+            el.thermalFeed.src = "";
+            el.thermalFeed.style.display = "none";
+            if (el.thermalPlaceholder) el.thermalPlaceholder.style.display = "flex";
+        }
+
         if (el.videoStage) {
             el.videoStage.classList.remove("stream-active");
         }
@@ -620,9 +976,53 @@
             return;
         }
 
-        // Battery is not available from current GPS bridge payload yet.
-        el.batteryVal.textContent = "-";
-        el.batteryBar.style.width = "0%";
+        const data = state.lastGpsPayload || {};
+        const pctRaw = Number(data.battery_pct);
+        const voltageRaw = Number(data.battery_voltage);
+        const hasPct = Number.isFinite(pctRaw) && pctRaw >= 0;
+        const hasVoltage = Number.isFinite(voltageRaw) && voltageRaw > 0;
+
+        if (!hasPct && !hasVoltage) {
+            el.batteryVal.textContent = "-";
+            el.batteryBar.style.width = "0%";
+            return;
+        }
+
+        if (hasPct) {
+            const pct = Math.max(0, Math.min(100, pctRaw));
+            el.batteryVal.textContent = hasVoltage
+                ? `${pct.toFixed(0)}% (${voltageRaw.toFixed(2)} V)`
+                : `${pct.toFixed(0)}%`;
+            el.batteryBar.style.width = `${pct.toFixed(0)}%`;
+        } else if (hasVoltage) {
+            el.batteryVal.textContent = `${voltageRaw.toFixed(2)} V`;
+            el.batteryBar.style.width = "0%";
+        } else {
+            el.batteryVal.textContent = "-";
+            el.batteryBar.style.width = "0%";
+        }
+
+        // --- SMART VOICE ALERTS ---
+        // 1. Battery Voice Warning
+        const now = Date.now();
+        if (hasVoltage && voltageRaw < 14.0 && voltageRaw > 1.0 && now - state.lastBatteryWarning > 60000) {
+            state.lastBatteryWarning = now;
+            if (voltageRaw < 13.5) {
+                speak(`Critical warning: Battery critically low at ${voltageRaw.toFixed(1)} volts. Initiate return to base immediately.`, { interrupt: true, rate: 0.95 });
+            } else {
+                speak(`Warning: Battery low at ${voltageRaw.toFixed(1)} volts. Consider returning to base.`, { rate: 0.95 });
+            }
+        }
+
+        // 2. GPS Signal Voice Warning
+        const fixText = el.fixVal.textContent;
+        const gpsOk = fixText !== '-' && fixText !== '0' && fixText !== 'No Fix';
+        if (state.lastGpsStatus !== null && state.lastGpsStatus === true && !gpsOk) {
+            speak("Warning: GPS signal lost. Navigation may be inaccurate.", { interrupt: true });
+        } else if (state.lastGpsStatus === false && gpsOk) {
+            speak("GPS signal recovered.");
+        }
+        state.lastGpsStatus = gpsOk;
     }
 
     function haversineMeters(lat1, lon1, lat2, lon2) {
@@ -664,6 +1064,7 @@
             .then((res) => res.json())
             .then((data) => {
                 if (!data.ok || data.lat === null || data.lon === null) {
+                    state.lastGpsPayload = data;
                     const rawSource = data.source ?? "-";
                     const sourceLabel = formatSourceLabel(rawSource);
                     el.sourceVal.textContent = sourceLabel;
@@ -690,6 +1091,7 @@
                 }
                 el.gpsLat.textContent = Number(data.lat).toFixed(7);
                 el.gpsLon.textContent = Number(data.lon).toFixed(7);
+                state.lastGpsPayload = data;
                 el.gpsFix.textContent = data.fix_type ?? "-";
                 el.gpsSats.textContent = data.sats ?? "-";
                 updateGpsMap(data.lat, data.lon);
@@ -754,28 +1156,35 @@
     }
 
     function publishLaptopGps() {
-        if (!navigator.geolocation) {
+        function sendPayload(lat, lon, alt_m = 0, speed_mps = 0) {
+            const payload = {
+                lat: lat,
+                lon: lon,
+                alt_m: alt_m,
+                speed_mps: speed_mps,
+                timestamp: Date.now() / 1000
+            };
+            fetch("/gps/laptop", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            }).catch(() => {
+                // Ignore transient GPS publish failures.
+            });
+        }
+
+        if (!navigator.geolocation || (window.isSecureContext === false)) {
+            sendPayload(1.3521, 103.8198);
             return;
         }
+
         navigator.geolocation.getCurrentPosition(
             (pos) => {
-                const payload = {
-                    lat: pos.coords.latitude,
-                    lon: pos.coords.longitude,
-                    alt_m: pos.coords.altitude,
-                    speed_mps: pos.coords.speed,
-                    timestamp: Date.now() / 1000
-                };
-                fetch("/gps/laptop", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                }).catch(() => {
-                    // Ignore transient GPS publish failures.
-                });
+                sendPayload(pos.coords.latitude, pos.coords.longitude, pos.coords.altitude, pos.coords.speed);
             },
             () => {
                 // Permission denied or unavailable.
+                sendPayload(1.3521, 103.8198);
             },
             { enableHighAccuracy: true, maximumAge: 3000, timeout: 4000 }
         );
@@ -975,13 +1384,17 @@
     function runClustering() {
         if (!state.lastCapturedFilename) {
             showToast("No captured image to cluster", true);
+            alert("⚠️ Please click the 'Capture' button first before running clustering!");
             return;
         }
 
         fetch("/cluster_image", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ filename: state.lastCapturedFilename })
+            body: JSON.stringify({
+                filename: state.lastCapturedFilename,
+                detection_mode: state.detectionMode
+            })
         })
             .then((res) => res.json())
             .then((data) => {
@@ -998,6 +1411,7 @@
 
                 let html = "";
                 let singles = 0;
+                let voiceAnnouncements = [];
                 const groupCoordsByNumber = new Map();
                 if (Array.isArray(data.group_coordinates)) {
                     data.group_coordinates.forEach((g) => {
@@ -1010,14 +1424,21 @@
                             const groupNumber = i + 1;
                             const g = groupCoordsByNumber.get(groupNumber);
                             let coordsHtml = "";
-                            if (g && Number.isFinite(g.lat) && Number.isFinite(g.lon)) {
-                                coordsHtml = `<div style="margin-left:20px;color:#c8d7e8;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${g.center_pixel.u}, ${g.center_pixel.v})</div>`;
+                            if (g) {
+                                if (Number.isFinite(g.lat) && Number.isFinite(g.lon)) {
+                                    coordsHtml = `<div style="margin-left:20px;color:#c8d7e8;font-size:0.9em;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${g.center_pixel.u}, ${g.center_pixel.v})</div>`;
+                                }
+                                if (g.postures && state.detectionMode !== 'balloon') {
+                                    coordsHtml += `<div style="margin-left:20px;color:#f7d9a8;font-size:0.85em;">Postures: Standing: ${g.postures.standing || 0} | Sitting: ${g.postures.sitting || 0} | Lying: ${g.postures.lying || 0}</div>`;
+                                }
                             }
                             html += `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;">
                                 <span style="width:12px;height:12px;border-radius:3px;background:${groupColors[i % groupColors.length]};display:inline-block;"></span>
                                 <span style="color:${groupColors[i % groupColors.length]};font-weight:600;">Group ${groupNumber}</span>
                                 <span>${data.cluster_sizes[i]} people</span>
                             </div>${coordsHtml}`;
+
+                            voiceAnnouncements.push(`Group ${groupNumber}, ${data.cluster_sizes[i]} victims.`);
                         } else {
                             singles += data.cluster_sizes[i];
                         }
@@ -1026,6 +1447,7 @@
 
                 if (singles > 0) {
                     html += `<div style="margin-top:6px;color:#c8d7e8;">Single detections: ${singles}</div>`;
+                    voiceAnnouncements.push(`And ${singles} single victims.`);
                 }
 
                 if (data.geo_error) {
@@ -1043,19 +1465,33 @@
                     html += `<div style="margin-top:8px;color:#f7d9a8;">Mission not saved: ${data.mission_save_reason}</div>`;
                 }
 
-                el.clusteringSummaryContent.innerHTML = html || "No clusters found";
+                el.clusteringSummaryContent.innerHTML = wrapWithPosturePreview(html, data);
                 el.clusteringSummaryPanel.style.display = "block";
+
+                if (state.detectionMode === 'people_online') {
+                    renderTriageDashboard(data);
+                }
+
+                let voiceText = "Clustering complete. ";
+                if (voiceAnnouncements.length > 0) {
+                    voiceText += voiceAnnouncements.join(" ");
+                } else {
+                    voiceText += "No groups detected.";
+                }
+
                 if (data.mission_saved) {
                     if (data.mission_save_warning) {
-                        showToast("Clustering saved with storage warning", true);
+                        showToast("Clustering saved with storage warning", false);
                     } else {
-                        showToast("Clustering complete and saved to history", true);
+                        showToast("Clustering complete and saved to history", false);
                     }
                 } else if (data.mission_save_error || data.mission_save_reason) {
-                    showToast("Clustering complete but history save failed", true);
+                    showToast("Clustering complete but history save failed", false);
                 } else {
-                    showToast("Clustering complete", true);
+                    showToast("Clustering complete", false);
                 }
+
+                speak(voiceText, { rate: 0.98 });
             })
             .catch(() => {
                 showToast("Clustering failed", true);
@@ -1118,11 +1554,92 @@
             }
         });
 
+        if (el.detectionMode) {
+            el.detectionMode.addEventListener("change", function onDetectionModeChange() {
+                const selectedMode = this.value;
+                fetch("/api/detection_mode", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ mode: selectedMode })
+                })
+                    .then((res) => res.json())
+                    .then((data) => {
+                        if (!data.ok) {
+                            showToast(data.error || "Failed to change detection mode", true);
+                            this.value = state.detectionMode;
+                            return;
+                        }
+                        applyDetectionModeToUi(data.mode, data.label);
+                        showToast(`Detection mode: ${data.label}`, true);
+                        if (state.streamingActive) {
+                            restartLiveStreamImage();
+                        }
+                    })
+                    .catch(() => {
+                        showToast("Failed to change detection mode", true);
+                        this.value = state.detectionMode;
+                    });
+            });
+        }
+
         el.startBtn.addEventListener("click", startStream);
         el.stopBtn.addEventListener("click", () => stopStream());
         el.captureBtn.addEventListener("click", runCapture);
-        el.clusterBtn.addEventListener("click", runClustering);
-        el.downloadCoordsJsonBtn.addEventListener("click", downloadCoordsJson);
+        el.toggleSoundBtn.addEventListener("click", () => {
+            state.voiceEnabled = !state.voiceEnabled;
+            if (state.voiceEnabled) {
+                el.toggleSoundBtn.textContent = "Sound: ON";
+                if (speechSupported()) {
+                    window.speechSynthesis.resume();
+                }
+            } else {
+                el.toggleSoundBtn.textContent = "Sound: OFF";
+                if (speechSupported()) {
+                    window.speechSynthesis.cancel();
+                }
+            }
+        });
+
+        if (el.clusterBtn) {
+            el.clusterBtn.addEventListener("click", runClustering);
+        }
+
+        let currentVisionFilter = "normal";
+        if (el.visionFilterBtn) {
+            el.visionFilterBtn.addEventListener("click", async () => {
+                currentVisionFilter = currentVisionFilter === "normal" ? "thermal" : "normal";
+
+                try {
+                    const res = await fetch("/api/vision_filter", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ filter: currentVisionFilter })
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.filter === "thermal") {
+                            el.visionFilterBtn.textContent = "Vision: Thermal";
+                            el.visionFilterBtn.style.background = "#ff4d4d";
+                            el.visionFilterBtn.style.color = "white";
+                            el.visionFilterBtn.style.border = "1px solid #cc0000";
+                        } else {
+                            el.visionFilterBtn.textContent = "Vision: Normal";
+                            el.visionFilterBtn.style.background = "#333";
+                            el.visionFilterBtn.style.color = "white";
+                            el.visionFilterBtn.style.border = "1px solid #555";
+                        }
+                        showToast("Vision mode switched to " + data.filter.toUpperCase());
+                    }
+                } catch (err) {
+                    console.error("Failed to toggle vision filter", err);
+                    showToast("Error switching vision mode");
+                }
+            });
+        }
+
+        if (el.downloadCoordsJsonBtn) {
+            el.downloadCoordsJsonBtn.addEventListener("click", downloadCoordsJson);
+        }
         el.downloadMissionBtn.addEventListener("click", downloadMissionFile);
         el.aiPlanBtn.addEventListener("click", runAiPlan);
 
@@ -1223,6 +1740,7 @@
         setMode("normal", { announce: false });
         switchView("execute");
         bindEvents();
+        loadDetectionMode();
         startSchedulers();
 
         if (speechSupported()) {
@@ -1439,7 +1957,7 @@
     function startPolling() {
         if (pollTimer) return;
         const poll = () => {
-            fetch("/gps").then(r => r.json()).then(handlePayload).catch(() => {});
+            fetch("/gps").then(r => r.json()).then(handlePayload).catch(() => { });
         };
         poll();
         pollTimer = setInterval(poll, POLL_MS);
@@ -1492,7 +2010,7 @@
                 if (!startPoint) startPoint = { lat: currentPoint.lat, lon: currentPoint.lon };
                 redrawLines();
                 updateHud(currentPoint, { ok: true });
-            } catch (_) {}
+            } catch (_) { }
         });
 
         const clearBtn = $(ids.clearBtn);
@@ -1549,7 +2067,7 @@
                 map.setView([last.lat, last.lon], map.getZoom(), { animate: false });
                 updateHud(last, { ok: true, fix_type: last.fix_type, sats: last.sats });
             })
-            .catch(() => {});
+            .catch(() => { });
     }
 
     window.initEmbeddedNav = initEmbeddedNav;

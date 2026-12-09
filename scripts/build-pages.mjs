@@ -22,7 +22,11 @@ async function fileExists(targetPath) {
 await rm(distDir, { recursive: true, force: true });
 await mkdir(path.join(distDir, "static"), { recursive: true });
 
-await cp(staticDir, path.join(distDir, "static"), { recursive: true });
+// Demo videos are streamed by the Flask backend.
+await cp(staticDir, path.join(distDir, "static"), {
+    recursive: true,
+    filter: (source) => source !== path.join(staticDir, "mock_videos") && path.basename(source) !== ".DS_Store",
+});
 
 for (const page of templatePages) {
     await cp(path.join(templatesDir, page), path.join(distDir, page));
