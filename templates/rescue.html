@@ -6,26 +6,34 @@
     <title>Aero Command | Rescue Coordination</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/field-console.css?v=2">
 </head>
-<body data-mode="normal">
-    <div class="page-glow"></div>
-
+<body class="rescue-page" data-mode="normal">
     <header class="topbar">
-        <div class="brand-wrap">
-            <div class="brand-badge">RC</div>
-            <div>
-                <h1 class="brand-title">Rescue Coordination Dashboard</h1>
-                <p class="brand-subtitle">Multi-team collaborative emergency response</p>
+        <div class="workspace-rail">
+            <div class="brand-wrap">
+                <div class="brand-badge" aria-hidden="true"></div>
+                <div>
+                    <h1 class="brand-title">Aero Command</h1>
+                    <p class="brand-subtitle">Rescue coordination</p>
+                </div>
             </div>
+
+            <nav class="toolbar-row toolbar-views" aria-label="Workspace">
+                <a class="mode-btn" href="/">Execute</a>
+                <a class="mode-btn" href="/navigation">Navigation</a>
+                <a class="mode-btn" href="/?view=history">History</a>
+                <a class="mode-btn active" href="/rescue" aria-current="page">Rescue Coordination</a>
+            </nav>
         </div>
 
+        <h2 class="workspace-title" id="workspaceTitle">Rescue Coordination</h2>
         <div class="status-strip">
             <span id="rescueNow" class="chip chip-time">--</span>
             <span id="rescueSync" class="chip disconnected">Syncing...</span>
-            <a class="chip chip-mode rescue-link" href="/">Back To Execute</a>
         </div>
     </header>
 
@@ -53,11 +61,11 @@
                 <!-- Team identity row -->
                 <div class="rc-identity-row">
                     <div class="rc-field">
-                        <span class="rc-field-label">Team ID</span>
+                        <label class="rc-field-label" for="teamIdInput">Team ID</label>
                         <input id="teamIdInput" class="rc-input" placeholder="team_a" />
                     </div>
                     <div class="rc-field">
-                        <span class="rc-field-label">Team Name</span>
+                        <label class="rc-field-label" for="teamNameInput">Team Name</label>
                         <input id="teamNameInput" class="rc-input" placeholder="Team A" />
                     </div>
                 </div>
@@ -66,23 +74,20 @@
                 <div class="rc-section-label">Location Source</div>
                 <div class="rc-source-toggle">
                     <button class="rc-source-btn active" id="srcBrowserBtn" type="button" data-src="browser">
-                        <span class="rc-source-icon">📍</span>
                         <span>Browser GPS<br><small>Use this device's location</small></span>
                     </button>
                     <button class="rc-source-btn" id="srcManualBtn" type="button" data-src="manual">
-                        <span class="rc-source-icon">✏️</span>
                         <span>Manual Entry<br><small>Type coordinates</small></span>
                     </button>
                     <button class="rc-source-btn" id="srcDroneBtn" type="button" data-src="drone">
-                        <span class="rc-source-icon">🚁</span>
-                        <span>Drone GPS<br><small>From /gps telemetry</small></span>
+                        <span>Drone GPS<br><small>Use aircraft telemetry</small></span>
                     </button>
                 </div>
                 <!-- Hidden select kept for JS compat -->
                 <select id="locationSourceInput" style="display:none">
                     <option value="auto">Auto</option>
                     <option value="browser">Browser GPS</option>
-                    <option value="drone">Drone GPS (/gps)</option>
+                    <option value="drone">Drone GPS</option>
                     <option value="manual">Manual Coordinates</option>
                 </select>
 
@@ -90,25 +95,25 @@
                 <div id="manualCoordsBlock" class="rc-coords-block" style="display:none">
                     <div class="rc-coords-row">
                         <div class="rc-field">
-                            <span class="rc-field-label">Latitude</span>
+                            <label class="rc-field-label" for="manualLatInput">Latitude</label>
                             <input id="manualLatInput" class="rc-input rc-coord-input" placeholder="3.1390000" />
                         </div>
                         <div class="rc-field">
-                            <span class="rc-field-label">Longitude</span>
+                            <label class="rc-field-label" for="manualLonInput">Longitude</label>
                             <input id="manualLonInput" class="rc-input rc-coord-input" placeholder="101.6869000" />
                         </div>
                     </div>
                 </div>
 
-                <div id="geoHint" class="rc-hint-box">📡 Tip: Browser GPS requires HTTPS or localhost.</div>
+                <div id="geoHint" class="rc-hint-box">Browser GPS requires HTTPS or localhost.</div>
                 <div id="teamStatus" class="rc-status-box">Set your team details and push location to join operations.</div>
 
                 <div class="rc-action-row">
                     <button class="btn btn-primary rc-push-btn" id="pushLocationBtn" type="button">
-                        <span>📤 Push My Location</span>
+                        <span>Push My Location</span>
                     </button>
                     <button class="btn btn-outline rc-import-btn" id="importLatestBtn" type="button">
-                        <span>📥 Import Groups</span>
+                        <span>Import Groups</span>
                     </button>
                 </div>
             </article>
@@ -137,6 +142,6 @@
     <script src="/config.js"></script>
     <script src="/static/api-client.js"></script>
     <script src="/static/rescue.js" defer></script>
-    <script src="/static/chat.js" defer></script>
+    <script src="/static/chat.js?v=12" defer></script>
 </body>
 </html>

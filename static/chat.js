@@ -3,7 +3,7 @@
     const chatHTML = `
     <!-- Floating Chat Toggle Button -->
     <button id="floatingChatToggleBtn" class="floating-chat-toggle">
-        💬 Team Chat
+        Team Chat
     </button>
 
     <!-- Floating Chat Window -->
@@ -12,14 +12,14 @@
             <h3>Command Chat</h3>
             <div class="chat-actions">
                 <button id="generateReportBtn" class="btn btn-outline" style="padding: 2px 6px; font-size: 0.7rem;">AI Report</button>
-                <button id="closeChatBtn" class="btn-icon">✖</button>
+                <button id="closeChatBtn" class="btn-icon" aria-label="Close team chat">✖</button>
             </div>
         </div>
         <div id="chatMessages" class="chat-messages">
             <!-- Messages will appear here -->
         </div>
         <div class="chat-input-area">
-            <input type="text" id="chatInput" class="rc-input" placeholder="Type message (@ai for AI)..." />
+            <input type="text" id="chatInput" class="rc-input" aria-label="Chat message" placeholder="Type message (@ai for AI)..." />
             <button id="chatSendBtn" class="btn btn-primary">Send</button>
         </div>
     </div>
@@ -111,12 +111,8 @@
         const myId = getMyIdentity();
         messages.forEach(m => {
             const div = document.createElement("div");
-            div.style.padding = "6px 10px";
-            div.style.borderRadius = "4px";
-            div.style.background = m.is_ai ? "rgba(76, 201, 240, 0.1)" : "rgba(255,255,255,0.05)";
-            div.style.borderLeft = m.is_ai ? "3px solid #4cc9f0" : "3px solid #ff5f6d";
-            div.style.fontSize = "0.9rem";
-            
+            div.className = m.is_ai ? "chat-message chat-message-ai" : "chat-message";
+
             const header = document.createElement("div");
             header.style.display = "flex";
             header.style.justifyContent = "space-between";
@@ -125,9 +121,9 @@
             header.style.fontSize = "0.8rem";
             
             const teamSpan = document.createElement("span");
-            teamSpan.textContent = m.is_ai ? "🤖 " + m.team_id : "🗣️ " + m.team_id;
+            teamSpan.textContent = m.is_ai ? "AI · " + m.team_id : m.team_id;
             teamSpan.style.fontWeight = "bold";
-            if (m.team_id === myId && myId !== "") teamSpan.style.color = "#80ed99";
+            if (m.team_id === myId && myId !== "") teamSpan.classList.add("chat-message-own");
             
             const timeSpan = document.createElement("span");
             timeSpan.textContent = new Date(m.created_at).toLocaleTimeString();

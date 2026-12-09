@@ -217,7 +217,7 @@
                     type: "line",
                     source: "planned-route",
                     layout: { "line-cap": "round", "line-join": "round" },
-                    paint: { "line-color": "#ffd166", "line-width": 5, "line-dasharray": [2, 1] }
+                    paint: { "line-color": "#a74824", "line-width": 5, "line-dasharray": [2, 1] }
                 });
             }
 
@@ -237,7 +237,7 @@
                     type: "line",
                     source: "actual-route",
                     layout: { "line-cap": "round", "line-join": "round" },
-                    paint: { "line-color": "#3ee9d6", "line-width": 5 }
+                    paint: { "line-color": "#246248", "line-width": 5 }
                 });
             }
             return;
@@ -246,14 +246,14 @@
         if (isLeaflet()) {
             if (!state.plannedRouteLayer) {
                 state.plannedRouteLayer = L.polyline([], {
-                    color: "#ffd166",
+                    color: "#a74824",
                     weight: 5,
                     dashArray: "8,6"
                 }).addTo(state.map);
             }
             if (!state.actualRouteLayer) {
                 state.actualRouteLayer = L.polyline([], {
-                    color: "#3ee9d6",
+                    color: "#246248",
                     weight: 5
                 }).addTo(state.map);
             }

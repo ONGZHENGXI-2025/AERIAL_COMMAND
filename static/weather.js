@@ -83,7 +83,7 @@
         // Emergency logic
         if (parseFloat(gusts) >= 10.0) {
             el.uavWeatherStatus.textContent = "High Turbulence";
-            el.uavWeatherStatus.style.color = "#ffc107";
+            el.uavWeatherStatus.style.color = "#794c09";
             
             if (!emergencyTriggered) {
                 emergencyTriggered = true;
@@ -95,7 +95,7 @@
             }
         } else {
             el.uavWeatherStatus.textContent = "Clear / Stable";
-            el.uavWeatherStatus.style.color = "#28a745";
+            el.uavWeatherStatus.style.color = "#214d37";
             
             // Optionally reset the trigger if wind dies down significantly
             if (parseFloat(gusts) < 7.0) {

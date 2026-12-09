@@ -1,13 +1,13 @@
 (function () {
     const groupColors = [
-        "#e41a1c",
-        "#377eb8",
-        "#4daf4a",
-        "#984ea3",
-        "#ff7f00",
-        "#ffff33",
-        "#a65628",
-        "#f781bf"
+        "#a32d32",
+        "#285b80",
+        "#3b6b3f",
+        "#72418a",
+        "#a74824",
+        "#796012",
+        "#854421",
+        "#963968"
     ];
     const MISSION_PLAN_STORAGE_KEY = "ground_control_navigation_plan_v1";
 
@@ -328,6 +328,11 @@
 
     function switchView(viewName) {
         state.currentView = viewName;
+        document.getElementById("workspaceTitle").textContent = {
+            execute: "Execute",
+            history: "Mission history",
+            navigation: "Navigation"
+        }[viewName];
         const showExecute = viewName === "execute";
         const showHistory = viewName === "history";
         const showNavigation = viewName === "navigation";
@@ -339,6 +344,10 @@
         el.navHistoryBtn.classList.toggle("active", showHistory);
         if (el.navigationView) { el.navigationView.style.display = showNavigation ? "block" : "none"; }
         if (el.navNavigationBtn) { el.navNavigationBtn.classList.toggle("active", showNavigation); }
+
+        el.navExecuteBtn.setAttribute("aria-current", showExecute ? "page" : "false");
+        el.navHistoryBtn.setAttribute("aria-current", showHistory ? "page" : "false");
+        el.navNavigationBtn?.setAttribute("aria-current", showNavigation ? "page" : "false");
 
         if (showNavigation) {
             // Delay init slightly so container has correct dimensions after display:block
@@ -404,16 +413,22 @@
 
         return `
             <article class="history-card history-card-clickable" data-mission-id="${missionId}" role="button" tabindex="0" aria-label="Restore mission ${missionId}">
-                <h3>Mission ${missionId || "-"}</h3>
-                <div class="history-kv">Captured: ${escapeHtml(created)}</div>
-                <div class="history-kv">Source: ${escapeHtml(mission.source_filename || "-")}</div>
-                ${imgHtml}
-                <div class="history-kv">Lat: ${fmtMaybeNum(telemetry.lat, 7)} | Lon: ${fmtMaybeNum(telemetry.lon, 7)}</div>
-                <div class="history-kv">Alt: ${fmtMaybeNum(telemetry.alt_m, 1)} m | Speed: ${fmtMaybeNum(telemetry.speed_mps, 2)} m/s</div>
-                <div class="history-kv">Fix: ${escapeHtml(telemetry.fix_type ?? "-")} | Sats: ${escapeHtml(telemetry.sats ?? "-")}</div>
-                <div class="history-kv">Clusters: ${escapeHtml(summary.num_groups ?? "-")} | Balloons: ${escapeHtml(summary.total_balloons ?? "-")}</div>
-                <div class="history-waypoint">${escapeHtml(waypoint)}</div>
-                <div class="history-restore-hint">Click to restore this mission on Execute view</div>
+                <div class="history-record">
+                    <h3>Mission ${missionId || "-"}</h3>
+                    <div class="history-kv">Captured: ${escapeHtml(created)}</div>
+                    <div class="history-kv">Source: ${escapeHtml(mission.source_filename || "-")}</div>
+                    ${imgHtml}
+                </div>
+                <div class="history-telemetry">
+                    <div class="history-kv">Lat: ${fmtMaybeNum(telemetry.lat, 7)} | Lon: ${fmtMaybeNum(telemetry.lon, 7)}</div>
+                    <div class="history-kv">Alt: ${fmtMaybeNum(telemetry.alt_m, 1)} m | Speed: ${fmtMaybeNum(telemetry.speed_mps, 2)} m/s</div>
+                    <div class="history-kv">Fix: ${escapeHtml(telemetry.fix_type ?? "-")} | Sats: ${escapeHtml(telemetry.sats ?? "-")}</div>
+                    <div class="history-kv">Clusters: ${escapeHtml(summary.num_groups ?? "-")} | Balloons: ${escapeHtml(summary.total_balloons ?? "-")}</div>
+                </div>
+                <div class="history-route">
+                    <div class="history-waypoint">${escapeHtml(waypoint)}</div>
+                    <div class="history-restore-hint">Click to restore this mission on Execute view</div>
+                </div>
             </article>
         `;
     }
@@ -452,9 +467,9 @@
                     ${leftHtml}
                 </div>
                 <div style="flex: 0 0 200px; text-align: center; border-left: 1px solid #333; padding-left: 20px;">
-                    <div style="color: #f7d9a8; font-size: 0.9em; margin-bottom: 8px;">Human Posture Detection</div>
+                    <div style="color: #794c09; font-size: 0.9em; margin-bottom: 8px;">Human Posture Detection</div>
                     <img src="${skeletonImageSrc}" style="width: 100%; border-radius: 8px; border: 1px solid #444;" alt="Posture Skeleton">
-                    <div style="margin-top: 8px; font-weight: bold; color: #8ef0c4; font-size: 1.1em;">${dominantPosture}</div>
+                    <div style="margin-top: 8px; font-weight: bold; color: #214d37; font-size: 1.1em;">${dominantPosture}</div>
                 </div>
             </div>
         `;
@@ -602,10 +617,10 @@
                 if (g) {
                     if (Number.isFinite(Number(g.lat)) && Number.isFinite(Number(g.lon))) {
                         const px = g.center_pixel || {};
-                        coordsHtml = `<div style="margin-left:20px;color:#c8d7e8;font-size:0.9em;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${px.u ?? "-"}, ${px.v ?? "-"})</div>`;
+                        coordsHtml = `<div style="margin-left:20px;color:#52645a;font-size:0.9em;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${px.u ?? "-"}, ${px.v ?? "-"})</div>`;
                     }
                     if (g.postures && summary.detection_mode !== 'balloon') {
-                        coordsHtml += `<div style="margin-left:20px;color:#f7d9a8;font-size:0.85em;">Postures: Standing: ${g.postures.standing || 0} | Sitting: ${g.postures.sitting || 0} | Lying: ${g.postures.lying || 0}</div>`;
+                        coordsHtml += `<div style="margin-left:20px;color:#794c09;font-size:0.85em;">Postures: Standing: ${g.postures.standing || 0} | Sitting: ${g.postures.sitting || 0} | Lying: ${g.postures.lying || 0}</div>`;
                     }
                 }
                 html += `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;">
@@ -619,11 +634,11 @@
         }
 
         if (singles > 0) {
-            html += `<div style="margin-top:6px;color:#c8d7e8;">Single detections: ${singles}</div>`;
+            html += `<div style="margin-top:6px;color:#52645a;">Single detections: ${singles}</div>`;
         }
 
         if (Array.isArray(data.storage_errors) && data.storage_errors.length > 0) {
-            html += `<div style="margin-top:8px;color:#f7d9a8;">Storage warnings: ${data.storage_errors.join("; ")}</div>`;
+            html += `<div style="margin-top:8px;color:#794c09;">Storage warnings: ${data.storage_errors.join("; ")}</div>`;
         }
 
         return html || "No clusters found";
@@ -710,7 +725,7 @@
         }
 
         const summaryHtml = renderClusterSummaryHtmlFromStoredMission(summary);
-        const finalLeftHtml = `${summaryHtml}<div style="margin-top:8px;color:#8ef0c4;">Restored from mission history: ${escapeHtml(mission.id || "-")}</div>`;
+        const finalLeftHtml = `${summaryHtml}<div style="margin-top:8px;color:#214d37;">Restored from mission history: ${escapeHtml(mission.id || "-")}</div>`;
         el.clusteringSummaryContent.innerHTML = wrapWithPosturePreview(finalLeftHtml, summary);
         el.clusteringSummaryPanel.style.display = "block";
 
@@ -963,7 +978,7 @@
             el.altitudeVal.textContent = "-";
             el.distanceVal.textContent = "-";
             el.batteryVal.textContent = "-";
-            el.batteryBar.style.width = "0%";
+            el.batteryBar.setAttribute("stroke-dasharray", "0 100");
             el.flightTimeVal.textContent = "-";
             el.telemetryLatVal.textContent = "-";
             el.telemetryLonVal.textContent = "-";
@@ -984,7 +999,7 @@
 
         if (!hasPct && !hasVoltage) {
             el.batteryVal.textContent = "-";
-            el.batteryBar.style.width = "0%";
+            el.batteryBar.setAttribute("stroke-dasharray", "0 100");
             return;
         }
 
@@ -993,13 +1008,13 @@
             el.batteryVal.textContent = hasVoltage
                 ? `${pct.toFixed(0)}% (${voltageRaw.toFixed(2)} V)`
                 : `${pct.toFixed(0)}%`;
-            el.batteryBar.style.width = `${pct.toFixed(0)}%`;
+            el.batteryBar.setAttribute("stroke-dasharray", `${pct} 100`);
         } else if (hasVoltage) {
             el.batteryVal.textContent = `${voltageRaw.toFixed(2)} V`;
-            el.batteryBar.style.width = "0%";
+            el.batteryBar.setAttribute("stroke-dasharray", "0 100");
         } else {
             el.batteryVal.textContent = "-";
-            el.batteryBar.style.width = "0%";
+            el.batteryBar.setAttribute("stroke-dasharray", "0 100");
         }
 
         // --- SMART VOICE ALERTS ---
@@ -1106,7 +1121,7 @@
                 if (el.aiGpsSourceChip) {
                     el.aiGpsSourceChip.textContent = "GPS: Live";
                     el.aiGpsSourceChip.style.borderColor = "rgba(62,233,214,0.7)";
-                    el.aiGpsSourceChip.style.color = "#a8fff5";
+                    el.aiGpsSourceChip.style.color = "#214d37";
                 }
 
                 const lat = Number(data.lat);
@@ -1426,10 +1441,10 @@
                             let coordsHtml = "";
                             if (g) {
                                 if (Number.isFinite(g.lat) && Number.isFinite(g.lon)) {
-                                    coordsHtml = `<div style="margin-left:20px;color:#c8d7e8;font-size:0.9em;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${g.center_pixel.u}, ${g.center_pixel.v})</div>`;
+                                    coordsHtml = `<div style="margin-left:20px;color:#52645a;font-size:0.9em;">Lat: ${Number(g.lat).toFixed(7)} | Lon: ${Number(g.lon).toFixed(7)} | Px: (${g.center_pixel.u}, ${g.center_pixel.v})</div>`;
                                 }
                                 if (g.postures && state.detectionMode !== 'balloon') {
-                                    coordsHtml += `<div style="margin-left:20px;color:#f7d9a8;font-size:0.85em;">Postures: Standing: ${g.postures.standing || 0} | Sitting: ${g.postures.sitting || 0} | Lying: ${g.postures.lying || 0}</div>`;
+                                    coordsHtml += `<div style="margin-left:20px;color:#794c09;font-size:0.85em;">Postures: Standing: ${g.postures.standing || 0} | Sitting: ${g.postures.sitting || 0} | Lying: ${g.postures.lying || 0}</div>`;
                                 }
                             }
                             html += `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;">
@@ -1446,23 +1461,23 @@
                 }
 
                 if (singles > 0) {
-                    html += `<div style="margin-top:6px;color:#c8d7e8;">Single detections: ${singles}</div>`;
+                    html += `<div style="margin-top:6px;color:#52645a;">Single detections: ${singles}</div>`;
                     voiceAnnouncements.push(`And ${singles} single victims.`);
                 }
 
                 if (data.geo_error) {
-                    html += `<div style="margin-top:8px;color:#f7b0b0;">Coordinate estimation unavailable: ${data.geo_error}</div>`;
+                    html += `<div style="margin-top:8px;color:#a32d32;">Coordinate estimation unavailable: ${data.geo_error}</div>`;
                 }
 
                 if (data.mission_saved) {
-                    html += `<div style="margin-top:8px;color:#8ef0c4;">Mission saved to Supabase history.</div>`;
+                    html += `<div style="margin-top:8px;color:#214d37;">Mission saved to Supabase history.</div>`;
                     if (data.mission_save_warning) {
-                        html += `<div style="margin-top:8px;color:#f7d9a8;">Saved with warning: ${data.mission_save_warning}</div>`;
+                        html += `<div style="margin-top:8px;color:#794c09;">Saved with warning: ${data.mission_save_warning}</div>`;
                     }
                 } else if (data.mission_save_error) {
-                    html += `<div style="margin-top:8px;color:#f7b0b0;">Mission save failed: ${data.mission_save_error}</div>`;
+                    html += `<div style="margin-top:8px;color:#a32d32;">Mission save failed: ${data.mission_save_error}</div>`;
                 } else if (data.mission_save_reason) {
-                    html += `<div style="margin-top:8px;color:#f7d9a8;">Mission not saved: ${data.mission_save_reason}</div>`;
+                    html += `<div style="margin-top:8px;color:#794c09;">Mission not saved: ${data.mission_save_reason}</div>`;
                 }
 
                 el.clusteringSummaryContent.innerHTML = wrapWithPosturePreview(html, data);
@@ -1545,6 +1560,12 @@
     }
 
     function bindEvents() {
+        const compareFeeds = document.getElementById("compareFeedsBtn");
+        compareFeeds.addEventListener("click", () => {
+            const comparing = el.videoStage.classList.toggle("compare-feeds-active");
+            compareFeeds.setAttribute("aria-pressed", String(comparing));
+        });
+
         el.videoSource.addEventListener("change", function onSourceChange() {
             state.selectedSource = this.value;
             el.videoSourceLabel.textContent = state.selectedSource || "No Source Selected";
@@ -1738,7 +1759,7 @@
     function init() {
         setConnectionStatus(false, false);
         setMode("normal", { announce: false });
-        switchView("execute");
+        switchView(new URLSearchParams(location.search).get("view") === "history" ? "history" : "execute");
         bindEvents();
         loadDetectionMode();
         startSchedulers();
@@ -2040,8 +2061,8 @@
         // Ensure Leaflet computes correct size after the container becomes visible
         setTimeout(() => map.invalidateSize(), 100);
 
-        plannedLine = L.polyline([], { color: "#ffd166", weight: 5, dashArray: "8,6" }).addTo(map);
-        actualLine = L.polyline([], { color: "#3ee9d6", weight: 5 }).addTo(map);
+        plannedLine = L.polyline([], { color: "#a74824", weight: 5, dashArray: "8,6" }).addTo(map);
+        actualLine = L.polyline([], { color: "#246248", weight: 5 }).addTo(map);
 
         map.on("zoomend", () => {
             const z = $(ids.zoom);

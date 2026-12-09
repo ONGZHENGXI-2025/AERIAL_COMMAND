@@ -8,46 +8,49 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css?v=11">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <link rel="stylesheet" href="/static/field-console.css?v=7">
 </head>
 
-<body data-mode="normal">
-    <div class="page-glow"></div>
-
+<body class="dashboard-page" data-mode="normal">
     <header class="topbar">
-        <div class="brand-wrap">
-            <div class="brand-badge">GC</div>
-            <div>
-                <h1 class="brand-title">Aero Command</h1>
-                <p class="brand-subtitle">Mission-grade UAV Ground Control Station</p>
+        <div class="workspace-rail">
+            <div class="brand-wrap">
+                <div class="brand-badge" aria-hidden="true"></div>
+                <div>
+                    <h1 class="brand-title">Aero Command</h1>
+                    <p class="brand-subtitle">Search &amp; rescue</p>
+                </div>
             </div>
+
+            <nav class="toolbar-row toolbar-views" aria-label="Workspace">
+                <button id="navExecuteBtn" class="mode-btn active" aria-current="page">Execute</button>
+                <button id="navNavigationBtn" class="mode-btn">Navigation</button>
+                <button id="navHistoryBtn" class="mode-btn">History</button>
+                <a class="mode-btn rescue-link" href="/rescue">Rescue Coordination</a>
+            </nav>
         </div>
+
+        <h2 class="workspace-title" id="workspaceTitle">Execute</h2>
 
         <div class="status-strip">
             <span id="datetime" class="chip chip-time">--</span>
-            <button id="toggleSoundBtn" class="chip"
-                style="cursor: pointer; background: transparent; color: inherit; border: 1px solid rgba(255,255,255,0.2);">Sound:
-                ON</button>
+            <button id="toggleSoundBtn" type="button" class="chip">Sound: ON</button>
             <span id="statusBadge" class="chip disconnected">Disconnected</span>
             <span id="activeModeChip" class="chip chip-mode">Mode: Normal</span>
         </div>
     </header>
 
-    <section class="toolbar-wrap">
+    <section class="toolbar-wrap" aria-label="Flight controls">
         <div class="toolbar-row toolbar-modes">
-            <button id="modeNormalBtn" class="mode-btn active">⊙ Standard Mode</button>
-            <button id="modeCruiseBtn" class="mode-btn">◎ Cruise Mode</button>
-            <button id="modeEmergencyBtn" class="mode-btn mode-emergency">⚠ Emergency Mode</button>
-        </div>
-        <div class="toolbar-row toolbar-views">
-            <button id="navExecuteBtn" class="mode-btn active">Execute</button>
-            <button id="navHistoryBtn" class="mode-btn">History</button>
-            <button id="navNavigationBtn" class="mode-btn">Navigation</button>
-            <a class="mode-btn rescue-link" href="/rescue">Rescue Coordination</a>
+            <span class="control-label">Flight mode</span>
+            <button id="modeNormalBtn" class="mode-btn active">Standard</button>
+            <button id="modeCruiseBtn" class="mode-btn">Cruise</button>
+            <button id="modeEmergencyBtn" class="mode-btn mode-emergency">Emergency</button>
         </div>
     </section>
 
@@ -55,29 +58,45 @@
         <section class="primary-column">
             <article class="panel panel-vision">
                 <div class="panel-header">
-                    <h2>Vision Feed</h2>
-                    <div style="display:flex;gap:8px;align-items:center;">
+                    <h2>Live observation</h2>
+                    <div class="feed-status">
                         <span id="videoSourceLabel" class="panel-chip">No Source Selected</span>
                         <span id="detectionModeChip" class="panel-chip">Detection: Balloon</span>
+                        <button type="button" id="compareFeedsBtn" class="chip compare-feeds" aria-pressed="false" aria-controls="visionFeeds">Side by side</button>
                     </div>
                 </div>
 
-                <div class="video-stage" style="display: flex; gap: 4px;">
-                    <div style="flex: 1; position: relative;">
-                        <div
-                            style="position: absolute; top: 6px; left: 8px; background: rgba(0,0,0,0.6); color: #4cc9f0; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; z-index: 2; font-weight: bold;">
-                            NORMAL</div>
-                        <canvas id="videoCanvas" width="640" height="360"
-                            style="width: 100%; border-radius: 6px;"></canvas>
+                <div class="feed-settings">
+                    <div>
+                        <label for="videoSource">Video source</label>
+                        <select id="videoSource" class="video-source-select">
+                            <option value="">Select Source...</option>
+                            {% for vid in mock_videos %}
+                            <option value="{{ vid }}">{{ vid }}</option>
+                            {% endfor %}
+                            <option value="__laptop_usb_cam__">Laptop USB Cam (Live)</option>
+                            <option value="Jetson Nano (Live)">Jetson Nano (Live)</option>
+                            <option value="UniRC 7 (Live)">UniRC 7 Series (Live RTSP)</option>
+                        </select>
                     </div>
-                    <div style="flex: 1; position: relative;">
-                        <div
-                            style="position: absolute; top: 6px; left: 8px; background: rgba(0,0,0,0.6); color: #ff4d4d; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; z-index: 2; font-weight: bold;">
-                            THERMAL</div>
-                        <img id="thermalFeed" src="" style="width: 100%; border-radius: 6px; display: none;" />
-                        <div id="thermalPlaceholder"
-                            style="width: 100%; aspect-ratio: 16/9; background: #1a0a0a; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #555; font-size: 0.85rem;">
-                            Thermal feed inactive</div>
+                    <div>
+                        <label for="detectionMode">Detection Mode</label>
+                        <select id="detectionMode" class="video-source-select">
+                            <option value="people_online">People Detection (Online)</option>
+                            <option value="balloon">Balloon Detection (Local)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="visionFeeds" class="video-stage">
+                    <div class="feed-frame feed-normal">
+                        <span class="feed-tag">Normal</span>
+                        <canvas id="videoCanvas" width="640" height="360" aria-label="Normal drone video feed"></canvas>
+                    </div>
+                    <div class="feed-frame feed-thermal">
+                        <span class="feed-tag">Thermal</span>
+                        <img id="thermalFeed" alt="Thermal drone video feed" style="display:none">
+                        <div id="thermalPlaceholder">Thermal feed inactive</div>
                     </div>
                     <div class="video-hud">
                         <span>People <strong id="peopleCount">0</strong></span>
@@ -89,7 +108,7 @@
                 <div class="action-row">
                     <button class="btn btn-primary" id="startBtn">Start Stream</button>
                     <button class="btn btn-outline" id="stopBtn">Stop Stream</button>
-                    <button class="btn btn-primary" id="captureBtn">Capture</button>
+                    <button class="btn btn-outline" id="captureBtn">Capture</button>
                     <button class="btn btn-warning" id="clusterBtn">Run Clustering</button>
                 </div>
             </article>
@@ -115,88 +134,53 @@
 
             <article class="panel panel-map">
                 <div class="panel-header">
-                    <h2>Mission Navigation</h2>
+                    <h2>GPS position</h2>
                     <div class="map-readout">Fix <span id="gpsFix">-</span> | Sats <span id="gpsSats">-</span></div>
                 </div>
                 <div class="map-meta">Lat <span id="gpsLat">-</span> | Lon <span id="gpsLon">-</span></div>
                 <div class="nav-launch-card">
-                    <p>Live navigation map is available in the <strong>Navigation</strong> tab above. GPS position is
-                        tracked continuously in the background.</p>
                     <div class="nav-gps-mini">
                         <span>Lat <strong id="miniGpsLat">–</strong></span>
                         <span>Lon <strong id="miniGpsLon">–</strong></span>
                         <span>Fix <strong id="miniGpsFix">–</strong></span>
                         <span>Sats <strong id="miniGpsSats">–</strong></span>
                     </div>
+                    <a href="/navigation" class="map-link">Open navigation map <span aria-hidden="true">↗</span></a>
                 </div>
             </article>
         </section>
 
         <aside class="side-column">
-            <article class="panel">
+            <article class="panel panel-telemetry">
                 <div class="panel-header">
-                    <h2>Environmental Conditions</h2>
+                    <h2>Aircraft telemetry</h2>
                 </div>
-                <div class="telemetry-grid" style="margin-bottom: 10px;">
-                    <div class="metric"
-                        style="grid-column: span 2; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; color: #4cc9f0;">
-                        Ground Control (Base)</div>
-                    <div class="metric">
-                        <span>Status</span>
-                        <strong id="gcsWeatherStatus">-</strong>
+                <div class="battery-gauge">
+                    <svg viewBox="0 0 200 108" aria-hidden="true">
+                        <path class="battery-gauge-track" d="M 12 100 A 88 88 0 0 1 188 100" pathLength="100"/>
+                        <path class="battery-gauge-fill" id="batteryBar" d="M 12 100 A 88 88 0 0 1 188 100" pathLength="100" stroke-dasharray="0 100"/>
+                    </svg>
+                    <div class="battery-gauge-reading">
+                        <strong id="batteryVal">—</strong>
+                        <span>Battery</span>
                     </div>
-                    <div class="metric">
-                        <span>Temperature</span>
-                        <strong id="gcsTemp">-</strong>
-                    </div>
-                    <div class="metric">
-                        <span>Wind Speed</span>
-                        <strong id="gcsWind">-</strong>
-                    </div>
-                </div>
-                <div class="telemetry-grid">
-                    <div class="metric"
-                        style="grid-column: span 2; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; color: #f72585;">
-                        Drone Environment</div>
-                    <div class="metric">
-                        <span>Status</span>
-                        <strong id="uavWeatherStatus">-</strong>
-                    </div>
-                    <div class="metric">
-                        <span>Temperature</span>
-                        <strong id="uavTemp">-</strong>
-                    </div>
-                    <div class="metric">
-                        <span>Wind Speed</span>
-                        <strong id="uavWind">-</strong>
-                    </div>
-                    <div class="metric">
-                        <span>Wind Gusts</span>
-                        <strong id="uavGusts">-</strong>
-                    </div>
-                </div>
-            </article>
-
-            <article class="panel">
-                <div class="panel-header">
-                    <h2>Telemetry Health</h2>
                 </div>
                 <div class="telemetry-grid">
                     <div class="metric">
                         <span>Altitude</span>
-                        <strong id="altitudeVal">0 m</strong>
+                        <strong id="altitudeVal">—</strong>
                     </div>
                     <div class="metric">
-                        <span>Distance</span>
-                        <strong id="distanceVal">0 m</strong>
+                        <span>Speed</span>
+                        <strong id="speedVal">-</strong>
                     </div>
                     <div class="metric">
-                        <span>Battery</span>
-                        <strong id="batteryVal">100%</strong>
+                        <span>Distance from start</span>
+                        <strong id="distanceVal">—</strong>
                     </div>
                     <div class="metric">
-                        <span>Flight Time</span>
-                        <strong id="flightTimeVal">10:00</strong>
+                        <span>Elapsed time</span>
+                        <strong id="flightTimeVal">—</strong>
                     </div>
                     <div class="metric">
                         <span>Latitude</span>
@@ -209,10 +193,6 @@
                     <div class="metric">
                         <span>Heading</span>
                         <strong id="headingVal">-</strong>
-                    </div>
-                    <div class="metric">
-                        <span>Speed</span>
-                        <strong id="speedVal">-</strong>
                     </div>
                     <div class="metric">
                         <span>GPS Fix</span>
@@ -231,29 +211,48 @@
                         <strong id="timestampVal">-</strong>
                     </div>
                 </div>
-                <div class="battery-bar-bg">
-                    <div class="battery-bar" id="batteryBar" style="width:100%"></div>
-                </div>
             </article>
 
             <article class="panel">
                 <div class="panel-header">
-                    <h2>Source Control</h2>
+                    <h2>Environmental Conditions</h2>
                 </div>
-                <select id="videoSource" class="video-source-select">
-                    <option value="">Select Source...</option>
-                    {% for vid in mock_videos %}
-                    <option value="{{ vid }}">{{ vid }}</option>
-                    {% endfor %}
-                    <option value="__laptop_usb_cam__">Laptop USB Cam (Live)</option>
-                    <option value="Jetson Nano (Live)">Jetson Nano (Live)</option>
-                    <option value="UniRC 7 (Live)">UniRC 7 Series (Live RTSP)</option>
-                </select>
-                <label style="display:block;margin-top:10px;color:#9bb6c9;font-size:0.9rem;">Detection Mode</label>
-                <select id="detectionMode" class="video-source-select">
-                    <option value="people_online">People Detection (Online)</option>
-                    <option value="balloon">Balloon Detection (Local)</option>
-                </select>
+                <div class="telemetry-grid" style="margin-bottom: 10px;">
+                    <div class="conditions-label">
+                        Ground Control (Base)</div>
+                    <div class="metric">
+                        <span>Status</span>
+                        <strong id="gcsWeatherStatus">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Temperature</span>
+                        <strong id="gcsTemp">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Wind Speed</span>
+                        <strong id="gcsWind">-</strong>
+                    </div>
+                </div>
+                <div class="telemetry-grid">
+                    <div class="conditions-label">
+                        Drone Environment</div>
+                    <div class="metric">
+                        <span>Status</span>
+                        <strong id="uavWeatherStatus">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Temperature</span>
+                        <strong id="uavTemp">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Wind Speed</span>
+                        <strong id="uavWind">-</strong>
+                    </div>
+                    <div class="metric">
+                        <span>Wind Gusts</span>
+                        <strong id="uavGusts">-</strong>
+                    </div>
+                </div>
             </article>
 
             <article class="panel panel-cruise">
@@ -326,13 +325,13 @@
         </aside>
     </main>
 
-    <section id="historyView" class="history-view" style="display:none;">
+    <section id="historyView" class="history-view" aria-label="Mission history" style="display:none;">
         <article class="panel">
             <div class="panel-header">
-                <h2>Mission History</h2>
+                <h2 class="view-title">Mission history</h2>
                 <button class="btn btn-outline" id="refreshHistoryBtn">Refresh</button>
             </div>
-            <div id="historyStatus" class="hint">Loading mission history...</div>
+            <div id="historyStatus" class="hint" role="status">Loading mission history...</div>
             <div id="historyList" class="history-grid"></div>
         </article>
     </section>
@@ -390,9 +389,9 @@
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="/config.js"></script>
     <script src="/static/api-client.js?v=11"></script>
-    <script src="/static/script.js?v=11" defer></script>
-    <script src="/static/chat.js?v=11" defer></script>
-    <script src="/static/weather.js?v=11" defer></script>
+    <script src="/static/script.js?v=13" defer></script>
+    <script src="/static/chat.js?v=12" defer></script>
+    <script src="/static/weather.js?v=12" defer></script>
 
     <!-- Triage Dashboard Modal -->
     <div id="triageDashboardModal" class="triage-modal" style="display: none;">
@@ -409,7 +408,7 @@
                     <span id="triageFrameName">FRAME -</span>
                     <span id="triageUtc">UTC -</span>
                     <span class="triage-complete-badge">● ANALYSIS COMPLETE</span>
-                    <button class="triage-close-btn" id="triageCloseBtn">&times;</button>
+                    <button class="triage-close-btn" id="triageCloseBtn" aria-label="Close triage dashboard">&times;</button>
                 </div>
             </div>
 
@@ -465,15 +464,15 @@
                         <div class="dist-legend">
                             <div class="dist-row">
                                 <span><span style="color:#ff4d4d">●</span> LYING / PRONE</span>
-                                <div><span id="distValCritical">0</span> <span id="distPctCritical" style="color:#888;font-size:0.8rem;margin-left:8px;">0%</span></div>
+                                <div><span id="distValCritical">0</span> <span id="distPctCritical" class="distribution-percent">0%</span></div>
                             </div>
                             <div class="dist-row">
                                 <span><span style="color:#ffcc00">●</span> SITTING</span>
-                                <div><span id="distValUrgent">0</span> <span id="distPctUrgent" style="color:#888;font-size:0.8rem;margin-left:8px;">0%</span></div>
+                                <div><span id="distValUrgent">0</span> <span id="distPctUrgent" class="distribution-percent">0%</span></div>
                             </div>
                             <div class="dist-row">
                                 <span><span style="color:#4dff88">●</span> STANDING</span>
-                                <div><span id="distValAmbulatory">0</span> <span id="distPctAmbulatory" style="color:#888;font-size:0.8rem;margin-left:8px;">0%</span></div>
+                                <div><span id="distValAmbulatory">0</span> <span id="distPctAmbulatory" class="distribution-percent">0%</span></div>
                             </div>
                         </div>
                     </div>
