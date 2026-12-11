@@ -1,0 +1,15 @@
+@media (prefers-reduced-motion: no-preference) {
+  html::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    background: #10161b;
+    pointer-events: none;
+    animation: console-arrival 450ms ease-out both;
+  }
+}
+@keyframes console-arrival {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}

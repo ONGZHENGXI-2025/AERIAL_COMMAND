@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10161b">
+  <title>Aerial Command · Ground Control</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='intro/intro.css') }}">
+  <script type="module" src="{{ url_for('static', filename='intro/viewer.js') }}"></script>
+  <script src="{{ url_for('static', filename='intro/intro.js') }}" defer></script>
+</head>
+<body>
+  <main class="launch" id="launch">
+    <section class="stage" aria-labelledby="launch-title">
+      <header class="bar">
+        <span class="brand"><i aria-hidden="true"></i> Team Hexa</span>
+        <a class="enter" href="{{ url_for('index', **{'from': 'intro'}) }}">Open ground control <span aria-hidden="true">↗</span></a>
+      </header>
+      <div class="title">
+        <p>X6120 Ground Control</p>
+        <h1 id="launch-title">Aerial<br>Command</h1>
+      </div>
+      <div class="aircraft">
+        <div class="target" aria-hidden="true"></div>
+        <model-viewer id="launch-drone"
+          src="{{ url_for('static', filename='intro/x6120-v3.glb') }}"
+          poster="{{ url_for('static', filename='intro/x6120-v3.png') }}"
+          alt="X6120 V3 rescue drone with its red payload housing"
+          loading="eager" exposure="1.02" interpolation-decay="90"
+          interaction-prompt="none" camera-orbit="-34deg 71deg 104%">
+        </model-viewer>
+      </div>
+      <div class="scroll-cue" aria-hidden="true">
+        <span>Scroll to enter ↓</span><div class="track"></div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

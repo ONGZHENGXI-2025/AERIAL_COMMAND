@@ -14,6 +14,9 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     <link rel="stylesheet" href="/static/field-console.css?v=7">
+{% if request.args.get('from') == 'intro' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='intro/arrival.css') }}">
+{% endif %}
 </head>
 
 <body class="dashboard-page" data-mode="normal">

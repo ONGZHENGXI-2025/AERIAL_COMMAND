@@ -2912,6 +2912,10 @@ def runtime_config_js():
     return response
 
 
+@app.route("/intro")
+def intro_page():
+    return render_template("intro.html")
+
 @app.route("/")
 def index():
     videos = []
